@@ -41,7 +41,7 @@ STATIC_TYPES = {
     ".woff2": "font/woff2",
 }
 
-STATE = {"chrome_checked_at": None}
+STATE = {"chrome_checked_at": None, "app_behind": None, "app_checked_at": None}
 
 
 class ApiError(Exception):
@@ -133,6 +133,97 @@ def build_status():
             "browser_running": browser_running(),
         },
         "config": config.load(),
+        "app": app_status(),
+    }
+
+
+# --- App self-update (from the git checkout) ----------------------------------
+
+def app_is_git():
+    return config.SOURCE_DIR is not None and (config.SOURCE_DIR / ".git").exists()
+
+
+def git_cmd(*args):
+    """Build a git command for the checkout, run as the checkout's owner.
+
+    This server runs as root. Running git as root would leave root-owned files
+    in the checkout and break the owner's own pulls later.
+    """
+    _, owner = run(["stat", "-c", "%U", str(config.SOURCE_DIR)])
+    return ["runuser", "-u", owner, "--", "git", "-C", str(config.SOURCE_DIR), *args]
+
+
+def app_status():
+    info = {
+        "source": str(config.SOURCE_DIR) if config.SOURCE_DIR else None,
+        "is_git": app_is_git(),
+        "commit": None,
+        "branch": None,
+        "behind": STATE["app_behind"],
+        "checked_at": STATE["app_checked_at"],
+    }
+    if info["is_git"]:
+        rc, out = run(git_cmd("rev-parse", "--short", "HEAD"))
+        info["commit"] = out if rc == 0 else None
+        rc, out = run(git_cmd("rev-parse", "--abbrev-ref", "HEAD"))
+        info["branch"] = out if rc == 0 else None
+    return info
+
+
+def job_check_app(log):
+    if not app_is_git():
+        log("This install is not a git checkout, so it cannot check for updates.")
+        return 1
+    rc = stream(git_cmd("fetch", "--quiet", "origin"), log)
+    if rc != 0:
+        return rc
+    rc, out = run(git_cmd("rev-list", "--count", "HEAD..@{u}"))
+    if rc != 0 or not out.isdigit():
+        log(out or "could not compare with the upstream branch")
+        return 1
+    STATE["app_behind"] = int(out)
+    STATE["app_checked_at"] = now_iso()
+    log(f"{out} new commit(s) available" if int(out) else "Already up to date")
+    return 0
+
+
+def start_update():
+    if not app_is_git():
+        raise ApiError(400, "this install is not a git checkout, so it cannot update itself")
+    if not STATE["app_behind"]:
+        raise ApiError(400, "check for updates first; there is nothing new to install yet")
+    _, unit_state = run(["systemctl", "is-active", config.UPDATE_UNIT])
+    if unit_state.strip() in ("active", "activating"):
+        raise ApiError(409, "an update is already running")
+    config.UPDATE_LOG.parent.mkdir(parents=True, exist_ok=True)
+    config.UPDATE_LOG.write_text("Starting update...\n", encoding="utf-8")
+    rc, out = run([
+        "systemd-run",
+        f"--unit={config.UPDATE_UNIT}",
+        "--collect",
+        f"--working-directory={config.SOURCE_DIR}",
+        "/bin/bash",
+        str(config.SOURCE_DIR / "deploy" / "update-app.sh"),
+    ])
+    if rc != 0:
+        raise ApiError(500, f"could not start the updater: {out}")
+    STATE["app_behind"] = None  # The next check reads the new state.
+
+
+def update_state():
+    _, unit_state = run(["systemctl", "is-active", config.UPDATE_UNIT])
+    try:
+        lines = config.UPDATE_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    result = None
+    for line in lines:
+        if line.startswith("UPDATE_RESULT="):
+            result = line.split("=", 1)[1]
+    return {
+        "running": unit_state.strip() in ("active", "activating"),
+        "result": result,
+        "lines": lines[-300:],
     }
 
 
@@ -284,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, build_status())
         if path == "/api/config":
             return self._json(200, config.load())
+        if path == "/api/app/update":
+            return self._json(200, update_state())
         if path.startswith("/api/jobs/"):
             snapshot = JOBS.snapshot(path.rsplit("/", 1)[-1])
             if snapshot is None:
@@ -318,6 +411,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/chrome/update":
             job_id = JOBS.start("Update Google Chrome", job_update_chrome)
             return self._json(202, {"job_id": job_id})
+
+        if path == "/api/app/check":
+            job_id = JOBS.start("Check for app updates", job_check_app)
+            return self._json(202, {"job_id": job_id})
+
+        if path == "/api/app/update":
+            start_update()
+            return self._json(202, {"ok": True, "message": "Update started"})
 
         if path == "/api/system/reboot":
             def reboot_later():

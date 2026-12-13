@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { AppUpdateCard } from "@/components/app-update-card";
 import { ChromeCard } from "@/components/chrome-card";
 import { DisplayCard } from "@/components/display-card";
 import { JobCard, type ActiveJob } from "@/components/job-card";
@@ -50,6 +51,7 @@ export default function App() {
         <ChromeCard chrome={data.chrome} onJob={setJob} />
         <DisplayCard status={data} />
       </div>
+      <AppUpdateCard app={data.app} onJob={setJob} />
       {job && <JobCard key={job.id} job={job} />}
       {/* Remount the form when the saved settings change, so it shows the stored values. */}
       <SettingsCard key={JSON.stringify(config.data)} initial={config.data} />

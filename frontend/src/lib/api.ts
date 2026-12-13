@@ -25,7 +25,21 @@ export type Status = {
     service_state: string;
     browser_running: boolean;
   };
+  app: {
+    source: string | null;
+    is_git: boolean;
+    commit: string | null;
+    branch: string | null;
+    behind: number | null;
+    checked_at: string | null;
+  };
   config: KioskConfig;
+};
+
+export type UpdateState = {
+  running: boolean;
+  result: "ok" | "failed" | null;
+  lines: string[];
 };
 
 export type Job = {

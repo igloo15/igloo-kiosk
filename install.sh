@@ -62,22 +62,8 @@ id -u "$KIOSK_USER" >/dev/null 2>&1 || \
 install -d -m 0755 "$INSTALL_DIR" "$CONFIG_DIR"
 install -d -m 0755 -o "$KIOSK_USER" -g "$KIOSK_USER" "$STATE_DIR" "$STATE_DIR/chrome-profile"
 
-step "Installing application files to $INSTALL_DIR/app"
-rm -rf "$INSTALL_DIR/app"
-install -d -m 0755 "$INSTALL_DIR/app"
-cp -r "$SRC_DIR/backend" "$SRC_DIR/deploy" "$SRC_DIR/frontend" "$INSTALL_DIR/app/"
-rm -rf "$INSTALL_DIR/app/frontend/node_modules" "$INSTALL_DIR/app/frontend/dist"
-chmod -R u=rwX,go=rX "$INSTALL_DIR/app"
-chmod 0755 "$INSTALL_DIR/app/deploy/xsession.sh"
-
-step "Building the web UI"
-(
-  cd "$INSTALL_DIR/app/frontend"
-  npm ci --no-audit --no-fund
-  npm run build
-  rm -rf node_modules
-)
-[[ -f "$INSTALL_DIR/app/frontend/dist/index.html" ]] || die "web UI build did not produce dist/index.html"
+step "Deploying the application and building the web UI"
+bash "$SRC_DIR/deploy/deploy-app.sh"
 
 step "Writing configuration"
 if [[ ! -f $CONFIG_DIR/config.json ]]; then
@@ -133,14 +119,12 @@ else
   echo "keeping existing admin login in $CONFIG_DIR/auth.json"
 fi
 
-if [[ -n ${IGLOO_KIOSK_PORT:-} || ! -f $CONFIG_DIR/web.env ]]; then
-  printf 'IGLOO_KIOSK_PORT=%s\n' "${IGLOO_KIOSK_PORT:-8080}" > "$CONFIG_DIR/web.env"
-fi
-WEB_PORT="$(sed -n 's/^IGLOO_KIOSK_PORT=//p' "$CONFIG_DIR/web.env")"
+# web.env: the port, and the checkout the in-app updater pulls from.
+EXISTING_PORT="$(sed -n 's/^IGLOO_KIOSK_PORT=//p' "$CONFIG_DIR/web.env" 2>/dev/null || true)"
+WEB_PORT="${IGLOO_KIOSK_PORT:-${EXISTING_PORT:-8080}}"
+printf 'IGLOO_KIOSK_PORT=%s\nIGLOO_KIOSK_SOURCE=%s\n' "$WEB_PORT" "$SRC_DIR" > "$CONFIG_DIR/web.env"
 
 step "Installing and starting services"
-install -m 0644 "$INSTALL_DIR/app/deploy/igloo-kiosk-web.service" \
-  "$INSTALL_DIR/app/deploy/igloo-kiosk-display.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable igloo-kiosk-web.service igloo-kiosk-display.service
 systemctl restart igloo-kiosk-web.service

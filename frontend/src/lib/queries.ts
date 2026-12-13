@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Job, type KioskConfig, type Message, type Status } from "@/lib/api";
+import { api, type Job, type KioskConfig, type Message, type Status, type UpdateState } from "@/lib/api";
 
 export const queryKeys = {
   status: ["status"] as const,
@@ -29,6 +29,17 @@ export function useJob(jobId: string | null) {
     queryFn: () => api<Job>(`/api/jobs/${jobId}`),
     enabled: jobId !== null,
     refetchInterval: (query) => (query.state.data?.status === "running" ? 1000 : false),
+  });
+}
+
+/** Progress of the in-app update. Polled only while an update is in progress. */
+export function useAppUpdate(enabled: boolean) {
+  return useQuery({
+    queryKey: ["app-update"],
+    queryFn: () => api<UpdateState>("/api/app/update"),
+    enabled,
+    refetchInterval: 2000,
+    retry: false, // The web service restarts during an update, so errors are expected.
   });
 }
 

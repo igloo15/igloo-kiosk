@@ -17,6 +17,11 @@ CHROME_BINARY = os.environ.get("IGLOO_KIOSK_CHROME", "/usr/bin/google-chrome-sta
 CHROME_PACKAGE = "google-chrome-stable"
 DISPLAY_SERVICE = "igloo-kiosk-display.service"
 
+# Git checkout the app was installed from. install.sh sets IGLOO_KIOSK_SOURCE.
+SOURCE_DIR = Path(os.environ["IGLOO_KIOSK_SOURCE"]) if os.environ.get("IGLOO_KIOSK_SOURCE") else None
+UPDATE_UNIT = "igloo-kiosk-update"
+UPDATE_LOG = STATE_DIR / "update.log"
+
 MAX_REFRESH_MINUTES = 7 * 24 * 60
 MAX_URL_LENGTH = 2048
 

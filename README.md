@@ -44,6 +44,18 @@ Change the admin password:
 printf '%s' 'new-password' | sudo python3 /opt/igloo-kiosk/app/backend/auth.py set-password admin
 ```
 
+## Updating the app
+
+The web UI can update the kiosk software itself. Under **Kiosk software**, press
+**Check for updates**. If new commits are found, press **Update app**. It pulls the
+latest commit from the checkout, rebuilds the web UI, restarts the services, and reloads
+the page.
+
+This needs the install to come from a git clone with a remote, and the installer
+records that clone's path. Installs made before this feature need `sudo ./install.sh` run
+once from the clone. Keep the clone where it is: if you move or delete it, updates stop
+working. The update runs as the clone's owner, so local changes in the clone can block it.
+
 ## How it fits together
 
 | Piece | Where | What it does |
