@@ -22,5 +22,10 @@ xsetroot -solid black
 # Let the kiosk user draw on this display.
 xhost +SI:localuser:kiosk >/dev/null 2>&1
 
+# Chrome's --kiosk flag asks the window manager for full screen. Without a
+# window manager, Chrome keeps its default size (about half the screen), so run
+# a minimal one with no title bar.
+matchbox-window-manager -use_titlebar no -use_cursor no >/dev/null 2>&1 &
+
 exec runuser -u kiosk -- env DISPLAY="$DISPLAY" HOME=/var/lib/igloo-kiosk \
     /usr/bin/python3 "$APP_DIR/backend/kiosk_session.py"

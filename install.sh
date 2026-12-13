@@ -39,7 +39,7 @@ step "Installing base packages"
 apt-get update
 apt-get install -y --no-install-recommends \
   ca-certificates curl gnupg python3 procps util-linux \
-  xinit xserver-xorg x11-xserver-utils dbus-x11 fonts-liberation
+  xinit xserver-xorg x11-xserver-utils dbus-x11 fonts-liberation matchbox-window-manager
 
 # Vite needs a reasonably recent Node. Debian's packaged Node is used when it is new enough.
 node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
