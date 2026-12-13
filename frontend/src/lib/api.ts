@@ -4,6 +4,9 @@ export type KioskConfig = {
   url: string;
   refresh_enabled: boolean;
   refresh_interval_minutes: number;
+  screen_schedule_enabled: boolean;
+  screen_off_time: string; // "HH:MM", 24-hour
+  screen_on_time: string;
 };
 
 export type Status = {

@@ -5,6 +5,7 @@ locally for development. The installer uses the defaults below.
 """
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -29,7 +30,12 @@ DEFAULTS = {
     "url": "https://example.com",
     "refresh_enabled": False,
     "refresh_interval_minutes": 60,
+    "screen_schedule_enabled": False,
+    "screen_off_time": "01:00",
+    "screen_on_time": "07:00",
 }
+
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class ConfigError(ValueError):
@@ -53,10 +59,18 @@ def validate(data):
     if not 1 <= minutes <= MAX_REFRESH_MINUTES:
         raise ConfigError(f"Refresh interval must be between 1 and {MAX_REFRESH_MINUTES} minutes")
 
+    screen_off = str(data.get("screen_off_time", "")).strip()
+    screen_on = str(data.get("screen_on_time", "")).strip()
+    if not TIME_RE.match(screen_off) or not TIME_RE.match(screen_on):
+        raise ConfigError("Screen times must use 24-hour HH:MM format, for example 01:00")
+
     return {
         "url": url,
         "refresh_enabled": bool(data.get("refresh_enabled")),
         "refresh_interval_minutes": minutes,
+        "screen_schedule_enabled": bool(data.get("screen_schedule_enabled")),
+        "screen_off_time": screen_off,
+        "screen_on_time": screen_on,
     }
 
 

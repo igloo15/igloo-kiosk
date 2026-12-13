@@ -16,12 +16,22 @@ export function SettingsCard({ initial }: { initial: KioskConfig }) {
   const [url, setUrl] = useState(initial.url);
   const [refreshEnabled, setRefreshEnabled] = useState(initial.refresh_enabled);
   const [minutes, setMinutes] = useState(String(initial.refresh_interval_minutes));
+  const [screenScheduleEnabled, setScreenScheduleEnabled] = useState(initial.screen_schedule_enabled);
+  const [screenOff, setScreenOff] = useState(initial.screen_off_time);
+  const [screenOn, setScreenOn] = useState(initial.screen_on_time);
   const save = useApiMutation<KioskConfig, KioskConfig>("/api/config", "PUT");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(
-      { url: url.trim(), refresh_enabled: refreshEnabled, refresh_interval_minutes: Number(minutes) },
+      {
+        url: url.trim(),
+        refresh_enabled: refreshEnabled,
+        refresh_interval_minutes: Number(minutes),
+        screen_schedule_enabled: screenScheduleEnabled,
+        screen_off_time: screenOff,
+        screen_on_time: screenOn,
+      },
       {
         onSuccess: (saved) => {
           queryClient.setQueryData(queryKeys.config, saved);
@@ -72,6 +82,43 @@ export function SettingsCard({ initial }: { initial: KioskConfig }) {
               value={minutes}
               onChange={(event) => setMinutes(event.target.value)}
             />
+          </div>
+          <div className="grid gap-4 rounded-md border p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="screen-schedule">Turn the screen off on a schedule</Label>
+                <p className="text-sm text-muted-foreground">
+                  The monitor sleeps during the window and wakes at the end time. The kiosk's clock time zone is used.
+                </p>
+              </div>
+              <Switch id="screen-schedule" checked={screenScheduleEnabled} onCheckedChange={setScreenScheduleEnabled} />
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="screen-off">Screen off at</Label>
+                <Input
+                  id="screen-off"
+                  type="time"
+                  required
+                  className="w-36"
+                  disabled={!screenScheduleEnabled}
+                  value={screenOff}
+                  onChange={(event) => setScreenOff(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="screen-on">Screen on at</Label>
+                <Input
+                  id="screen-on"
+                  type="time"
+                  required
+                  className="w-36"
+                  disabled={!screenScheduleEnabled}
+                  value={screenOn}
+                  onChange={(event) => setScreenOn(event.target.value)}
+                />
+              </div>
+            </div>
           </div>
         </CardContent>
         <CardFooter>

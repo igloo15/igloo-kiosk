@@ -13,9 +13,11 @@ if [ -n "$OUTPUT" ]; then
     xrandr --output "$OUTPUT" --auto --primary
 fi
 
-# Keep the screen on and black, with no screen saver or power saving.
+# No screen saver, and no automatic power saving. DPMS stays enabled so the
+# scheduled off/on in kiosk_session.py (xset dpms force) still works.
 xset s off
-xset -dpms
+xset +dpms
+xset dpms 0 0 0
 xset s noblank
 xsetroot -solid black
 

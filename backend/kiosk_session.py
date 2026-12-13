@@ -8,6 +8,7 @@ settings (which stops Chrome), or when the scheduled refresh interval elapses.
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 
@@ -15,10 +16,47 @@ import config
 
 _child = None
 _stopping = False
+SCREEN_CHECK_SECONDS = 30
 
 
 def log(message):
     print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}", flush=True)
+
+
+def _minutes(hhmm):
+    hours, minutes = hhmm.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def screen_should_be_off(cfg, now):
+    """True inside the scheduled off window. The window may cross midnight, e.g. 22:00 to 06:00."""
+    if not cfg["screen_schedule_enabled"]:
+        return False
+    off, on = _minutes(cfg["screen_off_time"]), _minutes(cfg["screen_on_time"])
+    if off == on:
+        return False
+    current = now.hour * 60 + now.minute
+    if off < on:
+        return off <= current < on
+    return current >= off or current < on
+
+
+def screen_loop():
+    """Turn the monitor off and on (DPMS) to match the schedule. Only acts when the state changes."""
+    last = None
+    while not _stopping:
+        try:
+            want_off = screen_should_be_off(config.load(), datetime.now())
+            if want_off != last:
+                subprocess.run(
+                    ["xset", "dpms", "force", "off" if want_off else "on"],
+                    capture_output=True,
+                )
+                log(f"screen {'off' if want_off else 'on'} (schedule)")
+                last = want_off
+        except (OSError, ValueError) as exc:
+            log(f"screen schedule error: {exc}")
+        time.sleep(SCREEN_CHECK_SECONDS)
 
 
 def chrome_command(cfg):
@@ -79,6 +117,7 @@ def main():
     signal.signal(signal.SIGTERM, _on_signal)
     signal.signal(signal.SIGINT, _on_signal)
     config.PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=screen_loop, daemon=True).start()
 
     while not _stopping:
         cfg = config.load()  # Re-read every launch so saved settings take effect.
