@@ -1,0 +1,15 @@
+[Unit]
+Description=Igloo Kiosk display (X server + Chrome)
+After=systemd-user-sessions.service
+Conflicts=getty@tty7.service
+
+[Service]
+Type=simple
+# Runs as root: root starts the X server, and xsession.sh drops to the kiosk user for Chrome.
+Environment=HOME=/root
+ExecStart=/usr/bin/xinit /opt/igloo-kiosk/app/deploy/xsession.sh -- :0 vt7 -nocursor
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
