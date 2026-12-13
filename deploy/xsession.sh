@@ -6,6 +6,13 @@
 
 APP_DIR=/opt/igloo-kiosk/app
 
+# Switch the connected monitor to its preferred resolution. If X starts with a
+# smaller or wrong-sized mode, the browser only fills part of the screen.
+OUTPUT=$(xrandr 2>/dev/null | awk '/ connected/ {print $1; exit}')
+if [ -n "$OUTPUT" ]; then
+    xrandr --output "$OUTPUT" --auto --primary
+fi
+
 # Keep the screen on and black, with no screen saver or power saving.
 xset s off
 xset -dpms
